@@ -136,20 +136,22 @@
   function openModal(id) {
     const m = $(id);
     state.modal = id;
+    m._wantOpen = true;
     m.hidden = false;
     $('app').setAttribute('inert', '');
-    requestAnimationFrame(() => m.classList.add('open'));
+    requestAnimationFrame(() => { if (m._wantOpen) m.classList.add('open'); });
     const first = m.querySelector('.btn-primary') || m.querySelector('button');
     if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
   }
 
   function closeModal(id) {
     const m = $(id);
+    m._wantOpen = false;
     if (m.hidden) return;
     m.classList.remove('open');
     if (state.modal === id) state.modal = null;
     $('app').removeAttribute('inert');
-    setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 220);
+    setTimeout(() => { if (!m._wantOpen) m.hidden = true; }, 220);
   }
 
   function confirmDialog(title, text, yesLabel) {
@@ -171,15 +173,21 @@
     });
   }
 
-  let loadingTimer = null;
+  // The overlay only appears if generation takes more than a moment, so quick puzzles don't flash it.
+  let loadingTimer = null, loadingWanted = false;
   function setLoading(on) {
     clearTimeout(loadingTimer);
+    loadingWanted = on;
     const el = $('loading');
     if (on) {
-      loadingTimer = setTimeout(() => { el.hidden = false; requestAnimationFrame(() => el.classList.add('open')); }, 120);
+      loadingTimer = setTimeout(() => {
+        if (!loadingWanted) return;
+        el.hidden = false;
+        requestAnimationFrame(() => { if (loadingWanted) el.classList.add('open'); });
+      }, 120);
     } else {
       el.classList.remove('open');
-      setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, 200);
+      loadingTimer = setTimeout(() => { if (!loadingWanted) el.hidden = true; }, 200);
     }
   }
 
